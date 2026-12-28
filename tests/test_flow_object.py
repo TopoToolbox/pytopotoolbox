@@ -117,6 +117,29 @@ def test_flow_accumulation_order(order_dems, method, sink_resolution):
     assert np.array_equal(ca, fa)
 
 
+@pytest.mark.parametrize("sink_resolution", ["carve", "lcat"])
+def test_drainagebasins_nested_outlets(order_dems, sink_resolution):
+    for dem in order_dems:
+        fd = topo.FlowObject(dem, sink_resolution=sink_resolution)
+        s = topo.StreamObject(fd, threshold=100)
+
+        # Many confluences lie upstream of other confluences
+        outlets = s.stream[s.streampoi('confluences')]
+        basins = np.ravel(fd.drainagebasins(outlets), order=fd.order)
+
+        labels = np.arange(1, len(outlets) + 1)
+        assert np.array_equal(basins[outlets], labels)
+
+        # Every other pixel is in the same basin as its downstream
+        # neighbor
+        i = ~np.isin(fd.source, outlets)
+        assert np.array_equal(basins[fd.source[i]], basins[fd.target[i]])
+
+        # Pixels that do not drain to any of the outlets are zero
+        ends = np.setdiff1d(fd.getoutlets(), outlets)
+        assert np.all(basins[ends] == 0)
+
+
 @pytest.mark.parametrize("method", ["d8"])
 @pytest.mark.parametrize("sink_resolution", ["carve", "lcat"])
 def test_drainagebasins_order(order_dems, method, sink_resolution):

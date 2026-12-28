@@ -460,6 +460,8 @@ class FlowObject():
         ----------
         outlets: np.ndarray
             An array containing the linear indices of the outlet nodes.
+            If an outlet lies upstream of another one, its drainage
+            basin is cut out of the downstream basin.
 
         Returns
         -------
@@ -486,6 +488,9 @@ class FlowObject():
         indices = self.unravel_index(outlets)
         basins[indices] = np.arange(1, len(outlets) + 1, dtype=np.uint32)
         weights = np.full(self.source.size, 0xffffffff, dtype=np.uint32)
+        # Outlets keep their own label. Without this, the bitwise or in
+        # the traversal mixes the labels of nested basins.
+        weights[np.ravel(basins, order='K')[self.source] > 0] = 0
         _stream.traverse_up_u32_or_and(
             basins, weights, self.source, self.target)
 
